@@ -5,31 +5,31 @@
 
 import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { 
-  Building2, 
-  ChevronDown, 
-  ChevronUp, 
-  FileCheck2, 
-  ShieldCheck, 
-  TrendingUp, 
-  Lock, 
-  Users, 
-  HelpCircle, 
-  ArrowRight, 
-  PhoneCall, 
-  Calculator, 
-  Mail, 
-  MapPin, 
-  Sparkles, 
-  Check, 
-  Activity, 
-  Server, 
-  Play, 
-  Clock, 
-  ClipboardCheck, 
-  BarChart4, 
-  Scale, 
-  FileSpreadsheet, 
+import {
+  Building2,
+  ChevronDown,
+  ChevronUp,
+  FileCheck2,
+  ShieldCheck,
+  TrendingUp,
+  Lock,
+  Users,
+  HelpCircle,
+  ArrowRight,
+  PhoneCall,
+  Calculator,
+  Mail,
+  MapPin,
+  Sparkles,
+  Check,
+  Activity,
+  Server,
+  Play,
+  Clock,
+  ClipboardCheck,
+  BarChart4,
+  Scale,
+  FileSpreadsheet,
   LockKeyhole,
   CheckCircle2,
   Bell,
@@ -46,7 +46,7 @@ export default function App() {
     fullName: "",
     email: "",
     phone: "",
-    userRole: "Buyer",
+    userRole: "",
     transactionStage: "Exploring",
     estimatedDealSize: "<$1M",
     serviceNeeded: ["Full QOE"],
@@ -57,35 +57,7 @@ export default function App() {
   const [formSubmitted, setFormSubmitted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  
-  // Smooth scroll logic for all buttons and anchor links with scroll targets
-  useEffect(() => {
-    const handleAnchorClick = (e: MouseEvent) => {
-      const target = e.target as HTMLElement;
-      const anchor = target.closest("a");
-      if (anchor && anchor.getAttribute("href")?.startsWith("#")) {
-        const targetId = anchor.getAttribute("href")?.slice(1);
-        if (targetId) {
-          e.preventDefault();
-          const targetElement = document.getElementById(targetId);
-          if (targetElement) {
-            targetElement.scrollIntoView({
-              behavior: "smooth",
-              block: "start"
-            });
-            // Softly update hash without causing browser pagination jump
-            window.history.pushState(null, "", `#${targetId}`);
-          }
-        }
-      }
-    };
 
-    document.addEventListener("click", handleAnchorClick);
-    return () => {
-      document.removeEventListener("click", handleAnchorClick);
-    };
-  }, []);
-  
   // Interactive Active Audience Highlight
   const [selectedAudience, setSelectedAudience] = useState<string>("buyers");
 
@@ -111,7 +83,7 @@ export default function App() {
     const end = 270;
     const duration = 1500; // 1.5 seconds count up
     const stepTime = Math.max(Math.floor(duration / end), 1);
-    
+
     const timer = setInterval(() => {
       start += 1;
       if (start >= end) {
@@ -140,10 +112,15 @@ export default function App() {
 
   const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.fullName || !formData.email || !formData.phone) {
+    if (!formData.fullName.trim() || !formData.email.trim() || !formData.phone.trim()) {
       alert("Please complete standard required fields (Name, Email, Phone).");
       return;
     }
+    if (!formData.userRole) {
+      alert("Please tell us who you are.");
+      return;
+    }
+    if (isSubmitting) return;
     setIsSubmitting(true);
     setSubmitError(null);
 
@@ -152,10 +129,13 @@ export default function App() {
     const firstName = nameParts[0] || "";
     const lastName = nameParts.slice(1).join(" ") || "";
 
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 20000);
     try {
-      // POST data to GHL Webhook as requested (CORS allowed/ignored with correct parsing)
-      await fetch("https://services.leadconnectorhq.com/hooks/nH6RXhbM4DOAIJBM547k/webhook-trigger/e4230881-7ece-46eb-844e-7a5a628bd363", {
+      // Confirm delivery before showing success.
+      const response = await fetch("https://services.leadconnectorhq.com/hooks/nH6RXhbM4DOAIJBM547k/webhook-trigger/C0C1VawYkdvlZjxenSBb", {
         method: "POST",
+        signal: controller.signal,
         headers: {
           "Content-Type": "application/json"
         },
@@ -165,7 +145,7 @@ export default function App() {
           lastName: lastName,
           email: formData.email,
           phone: formData.phone,
-          
+
           // Custom qualification questions
           userRole: formData.userRole,
           transactionStage: formData.transactionStage,
@@ -179,12 +159,12 @@ export default function App() {
           source: window.location.hostname
         })
       });
+      if (!response.ok) throw new Error("Submission failed");
       setFormSubmitted(true);
-    } catch (err) {
-      console.error("GHL Trigger Error (CORS Response is safe to ignore as request transmits):", err);
-      // Fallback progress to ensure client always experiences smooth confirmation flows
-      setFormSubmitted(true);
+    } catch {
+      setSubmitError("We could not confirm your request. Please try again. Your details are still here.");
     } finally {
+      window.clearTimeout(timeout);
       setIsSubmitting(false);
     }
   };
@@ -200,9 +180,9 @@ export default function App() {
   };
 
   const getScoreLabel = (score: number) => {
-    if (score >= 80) return { label: "Deal-Ready & Strong", color: "text-emerald-500" };
-    if (score >= 50) return { label: "Moderate Advisory Needed", color: "text-amber-500" };
-    return { label: "Risk Gaps Detected (Highly Recommended QOE)", color: "text-red-400" };
+    if (score >= 80) return { label: "Most checklist items complete", color: "text-emerald-500" };
+    if (score >= 50) return { label: "Some checklist items incomplete", color: "text-amber-500" };
+    return { label: "Several checklist items incomplete", color: "text-red-400" };
   };
 
   const faqItems = [
@@ -212,7 +192,7 @@ export default function App() {
     },
     {
       question: "Why should we choose Ace CPAs over generic national accounting firms?",
-      answer: "We focus 100% on fast, practical transaction advisory without the high overhead, corporate bureaucracy, or sluggish timelines of giant accounting firms. Our CPAs have successfully led over 100+ QOEs, delivering high-fidelity deal analysis at predictable, flat-rate pricing."
+      answer: "We provide CPA-led transaction analysis with an agreed scope and fixed-fee terms. We tailor the review to your deal, timeline, and reporting requirements."
     },
     {
       question: "How long does a standard Quality of Earnings (QOE) report take?",
@@ -224,31 +204,32 @@ export default function App() {
     },
     {
       question: "Is client documentation secure? How is data protected?",
-      answer: "Yes, 100%. We utilize end-to-end industry-standard security protocols (AES-256) for all data transmissions. Financial documents never hit external networks without sandbox sanitization to secure and protect M&A information."
+      answer: "We discuss confidentiality, document delivery, and access requirements before collecting financial records. Please confirm the applicable safeguards with our team and use the agreed document-sharing channel."
     }
   ];
 
   return (
     <div className="min-h-screen bg-white text-midnight-navy font-sans antialiased text-[14px]">
-      
 
 
+
+      <a href="#main-content" className="skip-link">Skip to content</a>
       {/* SECTION 1: HEADER & MINIMAL NAVIGATION */}
       <header id="header-section" className="bg-white text-midnight-navy sticky top-0 z-40 border-b border-border-mist shadow-xs">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-18 flex items-center justify-between">
-          
+
           {/* Logo Brand bar */}
-          <div className="flex items-center space-x-3 cursor-pointer">
-            <img 
-              src="https://assets.cdn.filesafe.space/nH6RXhbM4DOAIJBM547k/media/6a0b92202e98e28fa1b507c8.png" 
-              alt="ACE CPAs Logo" 
+          <a href="#header-section" aria-label="ACE CPAs home" className="flex items-center space-x-3">
+            <img
+              src="https://assets.cdn.filesafe.space/nH6RXhbM4DOAIJBM547k/media/6a0b92202e98e28fa1b507c8.png"
+              alt="ACE CPAs Logo"
               className="h-10 w-auto object-contain"
               referrerPolicy="no-referrer"
             />
-          </div>
+          </a>
 
           {/* Minimal Links */}
-          <nav className="hidden md:flex items-center space-x-6 text-[13px] font-semibold text-slate-600">
+          <nav aria-label="Main navigation" className="hidden md:flex items-center space-x-6 text-[13px] font-semibold text-slate-600">
             <a href="#problem-section" className="hover:text-ace-orange transition">Deal Risks</a>
             <a href="#what-we-analyze" className="hover:text-ace-orange transition">Scope Analysis</a>
             <a href="#lite-vs-full" className="hover:text-ace-orange transition">Lite vs Full</a>
@@ -258,22 +239,33 @@ export default function App() {
 
           {/* CTA & Secure Lock Interface Access */}
           <div className="flex items-center space-x-2.5 ml-auto md:ml-0">
-            <a 
+            <a
               href="#hero-form-panel"
               className="px-2.5 py-1.5 sm:px-4 sm:py-2 rounded-lg text-[10px] sm:text-xs font-bold bg-midnight-navy hover:bg-executive-navy text-white transition tracking-wider uppercase font-sans shadow-md whitespace-nowrap"
             >
-              Schedule Free Consultation
+              Request Free Consultation
             </a>
           </div>
         </div>
+        <details className="md:hidden border-t border-border-mist px-4 py-2 text-sm">
+          <summary className="cursor-pointer font-semibold">Explore this page</summary>
+          <nav aria-label="Mobile navigation" className="flex flex-wrap gap-4 py-3">
+            <a href="#problem-section">Deal Risks</a>
+            <a href="#what-we-analyze">Scope Analysis</a>
+            <a href="#lite-vs-full">Lite vs Full</a>
+            <a href="#process-section">Our Process</a>
+            <a href="#faq-section">FAQs</a>
+          </nav>
+        </details>
       </header>
 
+      <main id="main-content">
       {/* SECTION 2: HERO SECTION WITH LEAD CAPTURE FORM + GHL TRACKER SPLIT */}
       <section id="hero-banner-section" className="bg-white text-midnight-navy relative py-12 lg:py-20 overflow-hidden border-b border-border-mist">
         <div className="absolute inset-0 opacity-5 bg-[linear-gradient(to_right,#808080_1px,transparent_1px),linear-gradient(to_bottom,#808080_1px,transparent_1px)] bg-[size:24px_24px]"></div>
-        
+
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
-          
+
           {/* Main Visual copy components placed ON TOP of this section spanning full-width */}
           <div className="text-center max-w-4xl mx-auto space-y-6 pt-2">
 
@@ -293,21 +285,21 @@ export default function App() {
               </div>
               <div className="flex items-center justify-center space-x-2 bg-soft-cloud p-2.5 rounded-lg border border-border-mist/60 shadow-xs">
                 <Check className="w-4 h-4 text-ace-orange flex-shrink-0" />
-                <span className="font-semibold text-midnight-navy">ASAP Timeline Options available</span>
+                <span className="font-semibold text-midnight-navy">Urgent Timeline Options Available</span>
               </div>
               <div className="flex items-center justify-center space-x-2 bg-soft-cloud p-2.5 rounded-lg border border-border-mist/60 shadow-xs">
                 <Check className="w-4 h-4 text-ace-orange flex-shrink-0" />
-                <span className="font-semibold text-midnight-navy">Secured Client Files Upload</span>
+                <span className="font-semibold text-midnight-navy">Document Requirements Discussed</span>
               </div>
               <div className="flex items-center justify-center space-x-2 bg-soft-cloud p-2.5 rounded-lg border border-border-mist/60 shadow-xs">
                 <Check className="w-4 h-4 text-ace-orange flex-shrink-0" />
-                <span className="font-semibold text-midnight-navy">Clear Fixed-Fee Terms Sheet</span>
+                <span className="font-semibold text-midnight-navy">Clear Fixed-Fee Terms</span>
               </div>
             </div>
 
             <div className="pt-2 flex flex-col sm:flex-row gap-3 items-center justify-center">
-              <a 
-                href="#what-we-analyze" 
+              <a
+                href="#what-we-analyze"
                 className="px-5 py-2.5 rounded-lg text-xs font-bold bg-white hover:bg-slate-50 text-midnight-navy border border-border-mist transition tracking-wider uppercase shadow-xs"
               >
                 See What We Analyze &rarr;
@@ -317,7 +309,7 @@ export default function App() {
 
           {/* DUAL WORKSPACE columns split: VSL PLAYER left, LEAD CONSULTATION FORM right */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch pt-2">
-            
+
             {/* Embedded VSL Player Simulator (Grid Span 7) */}
             <div className="lg:col-span-7 flex flex-col h-full justify-between">
               <VSLPlayer />
@@ -328,35 +320,35 @@ export default function App() {
               <div className="bg-white text-midnight-navy rounded-xl border border-border-mist p-6 shadow-2xl relative">
                 <div className="border-b border-border-mist/40 pb-4 mb-4">
                   <h3 className="font-display font-semibold text-base uppercase text-executive-navy tracking-wide">
-                    Schedule Private Consultation
+                    Request Private Consultation
                   </h3>
                 <p className="text-xs text-slate-text mt-0.5">
-                  Confirm transaction parameters to qualify support tier.
+                  Tell us about your deal. Our team will contact you to discuss the right scope.
                 </p>
               </div>
 
               {formSubmitted ? (
-                <div className="space-y-4 py-3 animation-fadeIn text-center">
+                <div role="status" className="space-y-4 py-3 animation-fadeIn text-center">
                   <div className="w-12 h-12 bg-emerald-100 rounded-full flex items-center justify-center mx-auto text-emerald-600">
                     <CheckCircle2 className="w-6 h-6" />
                   </div>
                   <div>
-                    <h4 className="font-display font-bold text-sm text-executive-navy">Form Successfully Captured Inside GHL</h4>
+                    <h4 className="font-display font-bold text-sm text-executive-navy">Consultation Request Received</h4>
                     <p className="text-xs text-slate-text mt-1 max-w-xs mx-auto">
-                      Lead recorded with active segment tags inside your pipeline. An automated appointment code was dispatched.
+                      Thank you. Our team will contact you to arrange a consultation.
                     </p>
                   </div>
 
                   <div className="bg-soft-cloud p-4 rounded-lg text-left space-y-2 my-4 text-xs border border-border-mist/50">
                     <p className="font-semibold text-executive-navy">Consultation Request Received:</p>
                     <p className="text-slate-600 leading-relaxed">
-                      We have captured your transaction criteria inside our client routing channel. One of our specialist CPAs will reach out to <strong className="text-executive-navy">{formData.email}</strong> to review layout targets of your QOE.
+                      One of our specialist CPAs will reach out to <strong className="text-executive-navy">{formData.email}</strong> to discuss your transaction and QOE requirements.
                     </p>
                   </div>
 
                   <div className="pt-2 text-center">
-                    <button 
-                      onClick={() => setFormSubmitted(false)}
+                    <button
+                      onClick={() => { setFormSubmitted(false); setFormData(prev => ({ ...prev, fullName: "", email: "", phone: "", userRole: "", message: "" })); }}
                       className="w-full py-2.5 bg-ace-orange hover:bg-dark-orange-hover text-white rounded-lg text-xs font-semibold uppercase tracking-wider transition duration-200 shadow"
                     >
                       Fill another request
@@ -364,16 +356,17 @@ export default function App() {
                   </div>
                 </div>
               ) : (
-                <form onSubmit={handleFormSubmit} className="space-y-3.5">
-                  
+                <form onSubmit={handleFormSubmit} aria-busy={isSubmitting} className="space-y-3.5">
+                  {submitError && <p role="alert" className="rounded border border-red-300 bg-red-50 p-3 text-sm text-red-800">{submitError}</p>}
+
                   {/* Name field */}
                   <div>
-                    <label className="block text-[11px] font-bold text-executive-navy uppercase mb-1">Full Name *</label>
-                    <input 
-                      type="text" 
+                    <label htmlFor="fullName" className="block text-[11px] font-bold text-executive-navy uppercase mb-1">Full Name *</label>
+                    <input
+                      type="text"
                       required
                       placeholder="e.g. Robert Vance"
-                      value={formData.fullName}
+                      id="fullName" name="fullName" autoComplete="name" value={formData.fullName}
                       onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
                       className="w-full px-3 py-2 text-xs rounded border border-border-mist focus:border-ace-orange focus:outline-none transition leading-normal bg-white"
                     />
@@ -382,23 +375,23 @@ export default function App() {
                   {/* Contact Methods row */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-[11px] font-bold text-executive-navy uppercase mb-1">Email Address *</label>
-                      <input 
-                        type="email" 
+                      <label htmlFor="email" className="block text-[11px] font-bold text-executive-navy uppercase mb-1">Email Address *</label>
+                      <input
+                        type="email"
                         required
                         placeholder="robert@vancecorp.com"
-                        value={formData.email}
+                        id="email" name="email" autoComplete="email" value={formData.email}
                         onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                         className="w-full px-3 py-2 text-xs rounded border border-border-mist focus:border-ace-orange focus:outline-none transition leading-normal bg-white"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-bold text-executive-navy uppercase mb-1">Phone Number *</label>
-                      <input 
-                        type="tel" 
+                      <label htmlFor="phone" className="block text-[11px] font-bold text-executive-navy uppercase mb-1">Phone Number *</label>
+                      <input
+                        type="tel"
                         required
                         placeholder="(415) 555-8921"
-                        value={formData.phone}
+                        id="phone" name="phone" autoComplete="tel" value={formData.phone}
                         onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                         className="w-full px-3 py-2 text-xs rounded border border-border-mist focus:border-ace-orange focus:outline-none transition leading-normal bg-white"
                       />
@@ -406,26 +399,32 @@ export default function App() {
                   </div>
 
                   {/* Dropdowns row */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                  <div className="grid grid-cols-1 gap-3 text-xs">
                     <div>
-                      <label className="block text-[10px] font-bold text-executive-navy uppercase mb-1">I am a...</label>
-                      <select 
-                        value={formData.userRole}
-                        onChange={(e: any) => setFormData({ ...formData, userRole: e.target.value })}
+                      <label htmlFor="userRole" className="block text-[10px] font-bold text-executive-navy uppercase mb-1">I am a...</label>
+                      <select
+                        id="userRole" name="userRole" value={formData.userRole}
+                        required
+                        onInvalid={(e) => e.currentTarget.setCustomValidity("Please tell us who you are.")}
+                        onChange={(e) => {
+                          e.currentTarget.setCustomValidity("");
+                          setFormData({ ...formData, userRole: e.target.value as LeadFormData["userRole"] });
+                        }}
                         className="w-full p-2 text-xs border border-border-mist bg-white rounded leading-normal"
                       >
-                        <option value="Buyer">Buyer Office</option>
-                        <option value="Seller">Seller Owner</option>
-                        <option value="Investor">PE Investor</option>
-                        <option value="Advisor">M&amp;A Advisor</option>
+                        <option value="" disabled>Select one</option>
+                        <option value="Buy-side">Buyer Office</option>
+                        <option value="Sell-side">Seller Owner</option>
+                        <option value="PE Investor">PE Investor</option>
+                        <option value="M&A Advisor">M&amp;A Advisor</option>
                         <option value="Lender">Debt Lender</option>
                       </select>
                     </div>
 
                     <div>
-                      <label className="block text-[10px] font-bold text-executive-navy uppercase mb-1">LOI Phase</label>
-                      <select 
-                        value={formData.transactionStage}
+                      <label htmlFor="transactionStage" className="block text-[10px] font-bold text-executive-navy uppercase mb-1">LOI Phase</label>
+                      <select
+                        id="transactionStage" name="transactionStage" value={formData.transactionStage}
                         onChange={(e: any) => setFormData({ ...formData, transactionStage: e.target.value })}
                         className="w-full p-2 text-xs border border-border-mist bg-white rounded leading-normal"
                       >
@@ -438,9 +437,9 @@ export default function App() {
                     </div>
 
                     <div>
-                      <label className="block text-[10px] font-bold text-executive-navy uppercase mb-1">Est. Deal size</label>
-                      <select 
-                        value={formData.estimatedDealSize}
+                      <label htmlFor="estimatedDealSize" className="block text-[10px] font-bold text-executive-navy uppercase mb-1">Est. Deal size</label>
+                      <select
+                        id="estimatedDealSize" name="estimatedDealSize" value={formData.estimatedDealSize}
                         onChange={(e: any) => setFormData({ ...formData, estimatedDealSize: e.target.value })}
                         className="w-full p-2 text-xs border border-border-mist bg-white rounded leading-normal"
                       >
@@ -456,50 +455,52 @@ export default function App() {
                   {/* Improved Service required Section */}
                   <div>
                     <div className="flex justify-between items-center mb-1.5">
-                      <label id="service-required-label" className="block text-[11px] font-black text-executive-navy uppercase tracking-wider">
+                      <span id="service-required-label" className="block text-[11px] font-black text-executive-navy uppercase tracking-wider">
                         Scope of Service Required *
-                      </label>
+                      </span>
                       <span className="text-[10px] text-slate-400 font-mono font-semibold">Select at least one</span>
                     </div>
-                    
-                    <div className="grid grid-cols-1 gap-2">
+
+                    <div role="group" aria-labelledby="service-required-label" className="grid grid-cols-1 gap-2">
                       {[
-                        { 
-                          name: "Full QOE", 
-                          icon: "📊", 
-                          desc: "In-depth SBA-lender compliant audit, NWC, & proof of cash"
+                        {
+                          name: "Full QOE",
+                          icon: "📊",
+                          desc: "In-depth earnings analysis, NWC, & proof of cash"
                         },
-                        { 
-                          name: "QOE Lite", 
-                          icon: "⚡", 
+                        {
+                          name: "QOE Lite",
+                          icon: "⚡",
                           desc: "Rapid-risk assessment & EBITDA core normalizations (<$2M deals)"
                         },
-                        { 
-                          name: "Buy-side diligence", 
-                          icon: "🔍", 
+                        {
+                          name: "Buy-side diligence",
+                          icon: "🔍",
                           desc: "Comprehensive lead-advisory, system validation, & books verification"
                         },
-                        { 
-                          name: "Sell-side readiness", 
-                          icon: "📈", 
+                        {
+                          name: "Sell-side readiness",
+                          icon: "📈",
                           desc: "Sell-side deal-shaping, EBITDA maximization, & general ledger audits"
                         }
                       ].map((service) => {
                         const isSelected = formData.serviceNeeded.includes(service.name);
                         return (
-                          <div 
-                            key={service.name} 
+                          <button
+                            type="button"
+                            aria-pressed={isSelected}
+                            key={service.name}
                             onClick={() => handleServiceChange(service.name)}
                             className={`p-2.5 rounded-lg border text-left transition-all duration-200 cursor-pointer select-none flex items-start space-x-2.5 relative overflow-hidden ${
-                              isSelected 
-                                ? "border-[#EE5935] bg-[#EE5935]/5 shadow-xs ring-1 ring-[#EE5935]/20" 
+                              isSelected
+                                ? "border-[#EE5935] bg-[#EE5935]/5 shadow-xs ring-1 ring-[#EE5935]/20"
                                 : "border-border-mist bg-white hover:border-slate-300 hover:bg-slate-50/50"
                             }`}
                           >
                             <div className="flex-shrink-0 mt-0.5 text-base">
                               {service.icon}
                             </div>
-                            
+
                             <div className="flex-1 min-w-0 pr-6">
                               <span className="block text-xs font-bold text-midnight-navy font-display">
                                 {service.name}
@@ -511,14 +512,14 @@ export default function App() {
 
                             <div className="absolute top-3.5 right-3.5 flex items-center justify-center">
                               <div className={`w-4 flex-shrink-0 h-4 rounded-full border flex items-center justify-center transition-colors ${
-                                isSelected 
-                                  ? "bg-[#EE5935] border-[#EE5935] text-white" 
+                                isSelected
+                                  ? "bg-[#EE5935] border-[#EE5935] text-white"
                                   : "border-slate-300 bg-white"
                               }`}>
                                 {isSelected && <Check className="w-2.5 h-2.5 stroke-[4px]" />}
                               </div>
                             </div>
-                          </div>
+                          </button>
                         );
                       })}
                     </div>
@@ -527,9 +528,9 @@ export default function App() {
                   {/* Timeline */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
                     <div>
-                      <label className="block text-[11px] font-bold text-executive-navy uppercase mb-1">Required Timeline</label>
-                      <select 
-                        value={formData.timeline}
+                      <label htmlFor="timeline" className="block text-[11px] font-bold text-executive-navy uppercase mb-1">Required Timeline</label>
+                      <select
+                        id="timeline" name="timeline" value={formData.timeline}
                         onChange={(e: any) => setFormData({ ...formData, timeline: e.target.value })}
                         className="w-full p-2 text-xs border border-border-mist bg-white rounded leading-normal"
                       >
@@ -546,17 +547,17 @@ export default function App() {
 
                   {/* Optional message context text */}
                   <div>
-                    <label className="block text-[11px] font-bold text-executive-navy uppercase mb-1">Optional Scope Context</label>
-                    <textarea 
+                    <label htmlFor="message" className="block text-[11px] font-bold text-executive-navy uppercase mb-1">Optional Scope Context</label>
+                    <textarea
                       placeholder="Share details on timeline, accounts structure, or specific adjustments..."
-                      value={formData.message}
+                      id="message" name="message" value={formData.message}
                       onChange={(e) => setFormData({ ...formData, message: e.target.value })}
                       rows={2}
                       className="w-full px-3 py-2 text-xs rounded border border-border-mist focus:border-ace-orange focus:outline-none transition leading-normal bg-white"
                     ></textarea>
                   </div>
 
-                  <button 
+                  <button
                     type="submit"
                     disabled={isSubmitting}
                     className={`w-full py-2.5 text-white rounded-lg text-xs font-bold uppercase tracking-wider transition-all duration-300 shadow-md flex items-center justify-center space-x-1.5 ${
@@ -569,11 +570,11 @@ export default function App() {
                           <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                           <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
                         </svg>
-                        <span>Submitting to CRM...</span>
+                        <span>Sending request...</span>
                       </>
                     ) : (
                       <>
-                        <span>Schedule Private Consultation</span>
+                        <span>Request Private Consultation</span>
                         <ArrowRight className="w-3.5 h-3.5" />
                       </>
                     )}
@@ -591,7 +592,7 @@ export default function App() {
       <section id="trust-bar-section" className="bg-soft-cloud border-b border-border-mist py-8">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
-            
+
             <div className="bg-white p-4 rounded-xl border border-border-mist/60 shadow-sm">
               <span className="font-display text-2xl md:text-3xl font-extrabold text-executive-navy block">{completedQoEs}+</span>
               <span className="text-[11px] text-slate-text uppercase font-mono tracking-wider font-semibold block mt-1">
@@ -627,28 +628,28 @@ export default function App() {
       {/* SECTION 8: ACTIONABLE CPA PROCESS (Custom Interactive Flowchart Timeline) */}
       <section id="process-section" className="py-16 md:py-24 bg-white relative overflow-hidden border-b border-border-mist/10">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
-          
+
           <div className="text-center max-w-2xl mx-auto">
             <h2 className="font-display font-extrabold text-2xl md:text-3xl text-midnight-navy tracking-tight">
               Our 6-Step Transaction Pathway
             </h2>
             <p className="text-xs text-slate-text mt-1">
-              From initial parameters to final lender-ready package. Impeccable procedural integrity.
+              From initial parameters to final lender-ready package. A clear process tailored to your transaction.
             </p>
           </div>
 
           {/* DESKTOP TIMELINE SYSTEM: Hidden on mobile, shown on md and up */}
           <div className="hidden md:block overflow-x-auto pb-4">
             <div className="relative h-[480px] w-full min-w-[1000px] select-none mx-auto">
-              
+
               {/* Solid Black Horizontal Connector Line spanning Col 1 Center (7.14%) to Col 7 Center (92.85%) */}
               <div className="absolute left-[7.14%] right-[7.14%] top-[210px] h-1.5 bg-slate-900 z-0"></div>
-              
+
               {/* Vertical Branch connection coming from the bottom of the orange heading box to the main timeline */}
               <div className="absolute left-[7.14%] -translate-x-1/2 w-1.5 bg-slate-900 top-[190px] h-[20px] z-10"></div>
 
               <div className="grid grid-cols-7 h-full relative z-10">
-                
+
                 {/* Column 1: Core Process Banner (Mimics the yellow start box in the drawing) */}
                 <div className="relative h-full">
                   <div className="absolute top-[110px] w-40 h-[80px] left-1/2 -translate-x-1/2 bg-ace-orange border-4 border-slate-900 shadow-md font-display font-black text-[10px] tracking-tight leading-normal text-white uppercase flex items-center justify-center text-center p-2 rounded z-20">
@@ -672,8 +673,8 @@ export default function App() {
                       num: "02",
                       title: "Secure Ledger Upload",
                       circleText: "Secure Client\nLedger\nUpload",
-                      tagline: "MIL-SPEC sandbox transfer",
-                      text: "Under full NDA security, transfer QuickBooks backups, general ledger accounts, tax filings, and transaction logs directly to our secure memory-sanitized environment.",
+                      tagline: "Document collection under agreed confidentiality terms",
+                      text: "We agree on confidentiality terms and document delivery before collecting QuickBooks backups, general ledgers, tax filings, and transaction logs.",
                       icon: LockKeyhole,
                       position: "above"
                     },
@@ -688,10 +689,10 @@ export default function App() {
                     },
                     {
                       num: "04",
-                      title: "Discrete Consultation",
-                      circleText: "Discrete\nCPA\nConsultation",
+                      title: "Confidential Consultation",
+                      circleText: "Confidential\nCPA\nConsultation",
                       tagline: "Establish real baseline earnings",
-                      text: "We host precise, highly discrete consultation loops to reconcile balance sheet variances and owner claims directly with target finance leads, eliminating transaction noise.",
+                      text: "We host precise, highly confidential consultation loops to reconcile balance sheet variances and owner claims directly with target finance leads, eliminating transaction noise.",
                       icon: Users,
                       position: "below",
                       dottedLineText: "Two CPAs Conduct Review"
@@ -708,10 +709,10 @@ export default function App() {
                     },
                     {
                       num: "06",
-                      title: "Certified final QC Report",
+                      title: "Final QOE Report",
                       circleText: "Lender-Grade\nQC Diligence\nDesignation",
-                      tagline: "Certified Quality of Earnings packet",
-                      text: "Receive your final, fully certified transaction packet containing multi-method Proof of Cash, rigorous Net Working Capital, and lender-grade analytical disclosures.",
+                      tagline: "Quality of Earnings report",
+                      text: "Receive your final, transaction report containing multi-method Proof of Cash, rigorous Net Working Capital, and lender-grade analytical disclosures.",
                       icon: ShieldCheck,
                       position: "above"
                     }
@@ -720,16 +721,18 @@ export default function App() {
                   return stepsData.map((step, idx) => {
                     const StepIcon = step.icon;
                     const isActive = activeStep === idx;
-                    
+
                     return (
                       <div key={idx} className="relative h-full group">
-                        
+
                         {/* ON-LINE ICON BULLET (Sits flat on top of the black horizontal pathway) */}
                         <button
-                          onClick={() => setActiveStep(idx)}
+                          role="button" tabIndex={0} aria-label={`View step ${idx + 1}`}
+                              onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setActiveStep(idx); } }}
+                              onClick={() => setActiveStep(idx)}
                           className={`w-9 h-9 rounded-full flex items-center justify-center absolute top-[193px] left-1/2 -translate-x-1/2 z-30 transition-all duration-300 ${
-                            isActive 
-                              ? "bg-slate-900 text-ace-orange ring-4 ring-ace-orange/30 scale-115 border-2 border-ace-orange" 
+                            isActive
+                              ? "bg-slate-900 text-ace-orange ring-4 ring-ace-orange/30 scale-115 border-2 border-ace-orange"
                               : "bg-ace-orange text-slate-950 border-2 border-slate-900 hover:scale-110"
                           } shadow-lg cursor-pointer`}
                         >
@@ -741,13 +744,15 @@ export default function App() {
                           <>
                             {/* Connector line going up to the circle bottom */}
                             <div className={`absolute left-1/2 -translate-x-1/2 w-1.5 top-[164px] h-[46px] transition-colors duration-300 ${isActive ? 'bg-ace-orange' : 'bg-slate-900'} z-10`}></div>
-                            
+
                             {/* Double-bordered circle card above line */}
                             <div
+                              role="button" tabIndex={0} aria-label={`View step ${idx + 1}`}
+                              onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setActiveStep(idx); } }}
                               onClick={() => setActiveStep(idx)}
                               className={`absolute left-1/2 -translate-x-1/2 top-[20px] w-36 h-36 rounded-full border-[6px] bg-white flex flex-col items-center justify-center text-center p-3 select-none transition-all duration-300 cursor-pointer ${
-                                isActive 
-                                  ? "border-ace-orange scale-105 shadow-xl shadow-ace-orange/15" 
+                                isActive
+                                  ? "border-ace-orange scale-105 shadow-xl shadow-ace-orange/15"
                                   : "border-slate-900 hover:border-slate-700 hover:scale-[1.02]"
                               } z-20`}
                             >
@@ -762,13 +767,15 @@ export default function App() {
                           <>
                             {/* Connector line going down to the circle top */}
                             <div className={`absolute left-1/2 -translate-x-1/2 w-1.5 top-[210px] h-[70px] transition-colors duration-300 ${isActive ? 'bg-ace-orange' : 'bg-slate-900'} z-10`}></div>
-                            
+
                             {/* Double-bordered circle card below line */}
                             <div
+                              role="button" tabIndex={0} aria-label={`View step ${idx + 1}`}
+                              onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setActiveStep(idx); } }}
                               onClick={() => setActiveStep(idx)}
                               className={`absolute left-1/2 -translate-x-1/2 top-[280px] w-36 h-36 rounded-full border-[6px] bg-white flex flex-col items-center justify-center text-center p-3 select-none transition-all duration-300 cursor-pointer ${
-                                isActive 
-                                  ? "border-ace-orange scale-105 shadow-xl shadow-ace-orange/15" 
+                                isActive
+                                  ? "border-ace-orange scale-105 shadow-xl shadow-ace-orange/15"
                                   : "border-slate-900 hover:border-slate-700 hover:scale-[1.02]"
                               } z-20`}
                             >
@@ -812,8 +819,8 @@ export default function App() {
                 {
                   num: "02",
                   title: "Secure Ledger Upload",
-                  tagline: "MIL-SPEC sandbox transfer",
-                  text: "Under full NDA security, transfer QuickBooks backups, general ledger accounts, tax filings, and transaction logs directly to our secure memory-sanitized environment.",
+                  tagline: "Document collection under agreed confidentiality terms",
+                  text: "We agree on confidentiality terms and document delivery before collecting QuickBooks backups, general ledgers, tax filings, and transaction logs.",
                   icon: LockKeyhole
                 },
                 {
@@ -825,9 +832,9 @@ export default function App() {
                 },
                 {
                   num: "04",
-                  title: "Discrete Founders Q&A Room",
+                  title: "Confidential Founders Q&A Room",
                   tagline: "Two CPAs conduct review to reconcile variances",
-                  text: "We host precise, highly discrete consultation loops to reconcile balance sheet variances and owner claims directly with target finance leads, eliminating transaction noise.",
+                  text: "We host precise, highly confidential consultation loops to reconcile balance sheet variances and owner claims directly with target finance leads, eliminating transaction noise.",
                   icon: Users
                 },
                 {
@@ -841,7 +848,7 @@ export default function App() {
                   num: "06",
                   title: "Lender-Grade Quality of Earnings Packet",
                   tagline: "Certified final transaction designation",
-                  text: "Receive your final, fully certified transaction packet containing multi-method Proof of Cash, rigorous Net Working Capital, and lender-grade analytical disclosures.",
+                  text: "Receive your final, transaction report containing multi-method Proof of Cash, rigorous Net Working Capital, and lender-grade analytical disclosures.",
                   icon: ShieldCheck
                 }
               ];
@@ -851,7 +858,7 @@ export default function App() {
               return (
                 <div className="mt-8 bg-slate-900 text-white rounded-xl border border-white/10 p-6 shadow-2xl relative overflow-hidden transition-all duration-500">
                   <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-ace-orange/15 to-transparent blur-2xl pointer-events-none"></div>
-                  
+
                   <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
                     <div className="md:col-span-8 space-y-3.5">
                       <div className="flex items-center space-x-3">
@@ -862,16 +869,16 @@ export default function App() {
                           &bull; {curStep.tagline}
                         </span>
                       </div>
-                      
+
                       <h3 className="font-display font-bold text-xl text-white">
                         {curStep.title}
                       </h3>
-                      
+
                       <p className="text-xs text-slate-300 leading-relaxed max-w-2xl font-sans">
                         {curStep.text}
                       </p>
                     </div>
-                    
+
                     <div className="md:col-span-4 bg-white/5 border border-white/10 p-4.5 rounded-lg flex flex-col justify-between h-full space-y-3">
                       <div className="flex items-center space-x-2.5">
                         <div className="bg-ace-orange/20 p-2 rounded border border-ace-orange/30 text-ace-orange">
@@ -879,7 +886,7 @@ export default function App() {
                         </div>
                         <span className="text-[11px] font-mono font-bold tracking-wider text-slate-100 uppercase">Step Verification</span>
                       </div>
-                      
+
                       <div className="text-[11px] text-slate-300 leading-normal">
                         Click on alternate timeline node circles above to audit deep details of subsequent transaction phases.
                       </div>
@@ -893,7 +900,7 @@ export default function App() {
 
           {/* MOBILE RESPONSIVE TIMELINE: Shown only on mobile viewports */}
           <div className="block md:hidden space-y-8">
-            
+
             {/* Mobile Start Banner */}
             <div className="bg-ace-orange border-4 border-slate-900 shadow-md p-4 rounded-lg text-center font-display font-black text-xs text-white uppercase">
               HIGH QUALITY DUE DILIGENCE PROCESS
@@ -914,8 +921,8 @@ export default function App() {
                     num: "02",
                     title: "Secure Ledger Upload",
                     circleText: "Secure Client Ledger Upload",
-                    tagline: "MIL-SPEC sandbox transfer",
-                    text: "Under full NDA security, transfer QuickBooks backups, general ledger accounts, tax filings, and transaction logs directly to our secure memory-sanitized environment.",
+                    tagline: "Document collection under agreed confidentiality terms",
+                    text: "We agree on confidentiality terms and document delivery before collecting QuickBooks backups, general ledgers, tax filings, and transaction logs.",
                     icon: LockKeyhole
                   },
                   {
@@ -928,10 +935,10 @@ export default function App() {
                   },
                   {
                     num: "04",
-                    title: "Discrete Consultation",
-                    circleText: "Discrete CPA Consultation",
+                    title: "Confidential Consultation",
+                    circleText: "Confidential CPA Consultation",
                     tagline: "Two CPAs Conduct Review",
-                    text: "We host precise, highly discrete consultation loops to reconcile balance sheet variances and owner claims directly with target finance leads, eliminating transaction noise.",
+                    text: "We host precise, highly confidential consultation loops to reconcile balance sheet variances and owner claims directly with target finance leads, eliminating transaction noise.",
                     icon: Users,
                     dottedLineText: "Two CPAs Conduct Review"
                   },
@@ -946,10 +953,10 @@ export default function App() {
                   },
                   {
                     num: "06",
-                    title: "Certified final QC Report",
+                    title: "Final QOE Report",
                     circleText: "Lender-Grade QC Diligence Designation",
                     tagline: "Quality of Earnings packet",
-                    text: "Receive your final, fully certified transaction packet containing multi-method Proof of Cash, rigorous Net Working Capital, and lender-grade analytical disclosures.",
+                    text: "Receive your final, transaction report containing multi-method Proof of Cash, rigorous Net Working Capital, and lender-grade analytical disclosures.",
                     icon: ShieldCheck
                   }
                 ];
@@ -957,12 +964,14 @@ export default function App() {
                 return stepsData.map((step, idx) => {
                   const StepIcon = step.icon;
                   const isActive = activeStep === idx;
-                  
+
                   return (
-                    <div 
-                      key={idx} 
-                      className="relative space-y-3 cursor-pointer group" 
-                      onClick={() => setActiveStep(idx)}
+                    <div
+                      key={idx}
+                      className="relative space-y-3 cursor-pointer group"
+                      role="button" tabIndex={0} aria-label={`View step ${idx + 1}`}
+                              onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setActiveStep(idx); } }}
+                              onClick={() => setActiveStep(idx)}
                     >
                       {/* Mobile timeline bullet */}
                       <div className={`absolute -left-[38px] top-1.5 w-8 h-8 rounded-full flex items-center justify-center transition-all ${
@@ -1012,7 +1021,7 @@ export default function App() {
       {/* SECTION 4: PROBLEM / DEAL RISK (CARDS) */}
       <section id="problem-section" className="py-16 md:py-24 bg-white">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
-          
+
           <div className="text-center max-w-2xl mx-auto space-y-3">
             <h2 className="font-display font-extrabold text-2xl md:text-4xl text-midnight-navy tracking-tight">
               Reported Profit Can Mislead. Protect Your Capital.
@@ -1023,7 +1032,7 @@ export default function App() {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-2">
-            
+
             {/* Card 1 */}
             <div className="bg-soft-cloud border border-border-mist rounded-xl p-5 hover:border-[#EE5935]/30 transition group">
               <div className="w-10 h-10 bg-white shadow-sm border border-border-mist/50 rounded-lg flex items-center justify-center mb-4 group-hover:bg-[#EE5935]/5">
@@ -1075,10 +1084,10 @@ export default function App() {
       {/* SECTION 5: WHO THIS IS FOR (INTERACTIVE TABS) */}
       <section id="audience-section" className="py-16 bg-soft-cloud border-t border-b border-border-mist">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
-          
+
           <div className="text-center max-w-xl mx-auto">
             <h2 className="font-display font-extrabold text-2xl md:text-3xl text-midnight-navy tracking-tight">
-              Qualify Your Transaction Advisory Alignment
+              Support for Every Side of the Deal
             </h2>
             <p className="text-xs text-slate-text mt-2">
               Select your specific transaction role to review our focused due diligence strategies.
@@ -1100,14 +1109,18 @@ export default function App() {
                   key={tab.id}
                   onClick={() => setSelectedAudience(tab.id)}
                   className={`px-4 py-2 rounded-lg text-xs font-semibold uppercase tracking-wider transition-all flex items-center space-x-1.5 cursor-pointer border ${selectedAudience === tab.id ? 'bg-[#001724] text-white border-[#001724]' : 'bg-white text-slate-text hover:text-midnight-navy border-border-mist'}`}
-                  dangerouslySetInnerHTML={{ __html: `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg> <span>${tab.label}</span>` }}
-                />
+                  aria-pressed={selectedAudience === tab.id}
+                  aria-controls="audience-details"
+                >
+                  <TabIcon className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{tab.label.replace(/&amp;/g, "&")}</span>
+                </button>
               );
             })}
           </div>
 
           {/* Render Active Cards with detailed specifications */}
-          <div className="bg-white rounded-xl border border-border-mist p-6 md:p-8 shadow-sm max-w-3xl mx-auto">
+          <div id="audience-details" aria-live="polite" className="bg-white rounded-xl border border-border-mist p-6 md:p-8 shadow-sm max-w-3xl mx-auto">
             {selectedAudience === "buyers" && (
               <div className="space-y-4 animation-fadeIn">
                 <div className="text-xs font-mono uppercase text-ace-orange tracking-widest font-bold">Acquisition Protection Mode</div>
@@ -1117,7 +1130,7 @@ export default function App() {
                 </p>
                 <div className="pt-2">
                   <a href="#hero-form-panel" className="text-xs text-ace-orange hover:underline font-bold inline-flex items-center gap-1">
-                    <span>Schedule buy-side consultation</span>
+                    <span>Request buy-side consultation</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </a>
                 </div>
@@ -1133,7 +1146,7 @@ export default function App() {
                 </p>
                 <div className="pt-2">
                   <a href="#hero-form-panel" className="text-xs text-ace-orange hover:underline font-bold inline-flex items-center gap-1">
-                    <span>Schedule sell-side analysis</span>
+                    <span>Request sell-side analysis</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </a>
                 </div>
@@ -1158,7 +1171,7 @@ export default function App() {
 
             {selectedAudience === "advisors" && (
               <div className="space-y-4 animation-fadeIn">
-                <div className="text-xs font-mono uppercase text-[#EE5935] tracking-widest font-bold">Sovereign M&amp;A Velocity</div>
+                <div className="text-xs font-mono uppercase text-[#EE5935] tracking-widest font-bold">Transaction Advisory</div>
                 <h3 className="font-display text-xl font-bold text-midnight-navy">Keep Transactions Flowing Efficiently</h3>
                 <p className="text-xs text-slate-text leading-relaxed">
                   Unreasonable accounting delays ruin deals. We work hand-in-hand with business brokers and investment bankers to deliver QOE reviews on fixed-price scales, preventing last-minute breakdown surprises over earnings quality.
@@ -1195,7 +1208,7 @@ export default function App() {
       {/* SECTION 6: WHAT WE ANALYZE (GRID OF 8 CARDS) */}
       <section id="what-we-analyze" className="py-16 md:py-24 bg-white">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
-          
+
           <div className="text-center max-w-2xl mx-auto space-y-2">
             <h2 className="font-display font-extrabold text-2xl md:text-3xl text-midnight-navy tracking-tight">
               The Due Diligence Scope Checklist
@@ -1206,7 +1219,7 @@ export default function App() {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            
+
             {/* Card 1 */}
             <div className="bg-[#F8FAFC] border border-border-mist p-5 rounded-xl hover:shadow-md transition">
               <span className="text-[10px] uppercase font-mono tracking-wider text-ace-orange font-bold block mb-1">01</span>
@@ -1286,7 +1299,7 @@ export default function App() {
       {/* SECTION 7: COMPARATIVE LITE VS FULL SCOPE (TWO COLUMN MATRIX) */}
       <section id="lite-vs-full" className="py-16 md:py-24 bg-soft-cloud border-t border-b border-border-mist">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
-          
+
           <div className="text-center space-y-2">
             <h2 className="font-display font-extrabold text-2xl md:text-3xl text-midnight-navy tracking-tight">
               Select Your Scope Strategy
@@ -1297,7 +1310,7 @@ export default function App() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-stretch pt-2">
-            
+
             {/* Scope 1: Lite */}
             <div className="bg-white border-2 border-slate-200 rounded-xl overflow-hidden flex flex-col justify-between shadow-sm hover:border-[#122A3A] transition">
               <div className="p-6 space-y-4">
@@ -1361,7 +1374,7 @@ export default function App() {
                 <div className="space-y-1">
                   <h3 className="font-display font-extrabold text-xl text-executive-navy">Full Quality of Earnings</h3>
                   <p className="text-xs text-slate-text">
-                    Approved standard for PE groups, bank underwriters, and transactions over $2M.
+                    A detailed scope for PE groups, bank underwriters, and larger transactions. Confirm your lender’s requirements before engaging.
                   </p>
                 </div>
 
@@ -1370,7 +1383,7 @@ export default function App() {
                   <ul className="space-y-2 text-xs text-slate-700">
                     <li className="flex items-center space-x-2">
                       <Check className="w-4 h-4 text-emerald-500 flex-shrink-0" />
-                      <span>Certified Monthly EBITDA Adjustments</span>
+                      <span>Monthly EBITDA Adjustments</span>
                     </li>
                     <li className="flex items-center space-x-2">
                       <Check className="w-4 h-4 text-emerald-500 flex-shrink-0" />
@@ -1390,7 +1403,7 @@ export default function App() {
 
               <div className="p-6 bg-slate-900 text-white font-mono text-xs flex justify-between items-center">
                 <span className="text-muted-gold uppercase">Enterprise Grade</span>
-                <span className="text-[#EE5935] font-bold text-sm">CPA Certified</span>
+                <span className="text-[#EE5935] font-bold text-sm">CPA-Led Analysis</span>
               </div>
             </div>
 
@@ -1403,13 +1416,13 @@ export default function App() {
       {/* SECTION 9: WHY ACE CPAs & TRANSACTION READINESS SCORE CALCULATOR */}
       <section id="why-ace-cpas" className="py-16 bg-white border-t border-b border-border-mist text-midnight-navy">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-          
+
           {/* Why Ace CPAs features - Grid Span 7 */}
           <div className="lg:col-span-7 space-y-6">
             <div className="text-xs font-mono uppercase text-[#EE5935] tracking-widest font-black">
-              Unrivaled Accountability Baseline
+              Specialized Transaction Advisory
             </div>
-            
+
             <h2 className="font-display font-black text-2xl md:text-4xl leading-tight text-midnight-navy">
               Flat-Rate Specialized CPA Teams Focused on One Metric: Deal Safety.
             </h2>
@@ -1448,9 +1461,9 @@ export default function App() {
                   <Check className="w-4 h-4" />
                 </div>
                 <div>
-                  <h4 className="font-bold text-midnight-navy text-sm">Rapid Data Integration protocols</h4>
+                  <h4 className="font-bold text-midnight-navy text-sm">Clear Data Collection Process</h4>
                   <p className="text-slate-text mt-1">
-                    Connecting to target books in under 24 hours via our secure sandbox structure.
+                    We agree on access requirements and timing with your finance team.
                   </p>
                 </div>
               </div>
@@ -1471,10 +1484,12 @@ export default function App() {
 
             {/* Quick Interactive Toggles */}
             <div className="space-y-3.5 text-xs">
-              
+
               <div className="flex items-center justify-between p-2.5 rounded bg-white border border-border-mist/60 shadow-xs">
                 <span className="text-slate-700 font-medium">Owner adjustments clearly documented?</span>
-                <button 
+                <button
+                  aria-label="Owner adjustments clearly documented?"
+                  aria-pressed={ebitdaNormal}
                   onClick={() => setEbitdaNormal(!ebitdaNormal)}
                   className={`px-3 py-1 rounded text-[10px] font-bold uppercase transition cursor-pointer ${ebitdaNormal ? 'bg-emerald-500/10 text-emerald-600 border border-emerald-500/30' : 'bg-slate-100 text-slate-500 border border-slate-200 hover:bg-slate-200'}`}
                 >
@@ -1484,7 +1499,9 @@ export default function App() {
 
               <div className="flex items-center justify-between p-2.5 rounded bg-white border border-border-mist/60 shadow-xs">
                 <span className="text-slate-700 font-medium">Clean Letter of Intent executed?</span>
-                <button 
+                <button
+                  aria-label="Clean Letter of Intent executed?"
+                  aria-pressed={cleanLoi}
                   onClick={() => setCleanLoi(!cleanLoi)}
                   className={`px-3 py-1 rounded text-[10px] font-bold uppercase transition cursor-pointer ${cleanLoi ? 'bg-emerald-500/10 text-emerald-600 border border-emerald-500/30' : 'bg-slate-100 text-slate-500 border border-slate-200 hover:bg-slate-200'}`}
                 >
@@ -1494,7 +1511,9 @@ export default function App() {
 
               <div className="flex items-center justify-between p-2.5 rounded bg-white border border-border-mist/60 shadow-xs">
                 <span className="text-slate-700 font-medium">Cash accounts reconciled monthly?</span>
-                <button 
+                <button
+                  aria-label="Cash accounts reconciled monthly?"
+                  aria-pressed={reconciledBooks}
                   onClick={() => setReconciledBooks(!reconciledBooks)}
                   className={`px-3 py-1 rounded text-[10px] font-bold uppercase transition cursor-pointer ${reconciledBooks ? 'bg-emerald-500/10 text-emerald-600 border border-emerald-500/30' : 'bg-slate-100 text-slate-500 border border-slate-200 hover:bg-slate-200'}`}
                 >
@@ -1504,7 +1523,9 @@ export default function App() {
 
               <div className="flex items-center justify-between p-2.5 rounded bg-white border border-border-mist/60 shadow-xs">
                 <span className="text-slate-700 font-medium">Third-party general-ledger audits?</span>
-                <button 
+                <button
+                  aria-label="Third-party general-ledger audits?"
+                  aria-pressed={thirdPartySupport}
                   onClick={() => setThirdPartySupport(!thirdPartySupport)}
                   className={`px-3 py-1 rounded text-[10px] font-bold uppercase transition cursor-pointer ${thirdPartySupport ? 'bg-emerald-500/10 text-emerald-600 border border-emerald-500/30' : 'bg-slate-100 text-slate-500 border border-slate-200 hover:bg-slate-200'}`}
                 >
@@ -1516,15 +1537,15 @@ export default function App() {
 
             {/* Simulated Score output */}
             <div className="bg-[#0B1F33] p-4 rounded-lg text-center space-y-1 relative border border-white/5 shadow-inner">
-              <span className="text-[9px] uppercase tracking-wider text-slate-300 block font-mono">Diligence Security Score</span>
-              <span className="text-3xl font-display font-black text-white">{calculateReadinessScore()}/100</span>
+              <span className="text-[9px] uppercase tracking-wider text-slate-300 block font-mono">Readiness Checklist Score</span>
+              <span role="status" aria-label={`Readiness checklist score: ${calculateReadinessScore()} out of 100`} className="text-3xl font-display font-black text-white">{calculateReadinessScore()}/100</span>
               <div className={`text-xs font-bold leading-tight ${getScoreLabel(calculateReadinessScore()).color}`}>
                 {getScoreLabel(calculateReadinessScore()).label}
               </div>
             </div>
 
             <p className="text-[10px] text-slate-500 text-center leading-normal">
-              Scores under 80 strongly suggest engaging QOE professionals prior to wire commitments.
+              This checklist is a general guide, not a professional assessment or a guarantee of transaction readiness.
             </p>
           </div>
 
@@ -1534,7 +1555,7 @@ export default function App() {
       {/* SECTION 10: ACCORDION FAQs */}
       <section id="faq-section" className="py-16 md:py-24 bg-white">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
-          
+
           <div className="text-center space-y-2">
             <h2 className="font-display font-extrabold text-2xl md:text-3xl text-midnight-navy tracking-tight">
               Due Diligence Consultation FAQs
@@ -1546,11 +1567,14 @@ export default function App() {
 
           <div className="space-y-3.5 pt-4">
             {faqItems.map((faq, idx) => (
-              <div 
-                key={idx} 
+              <div
+                key={idx}
                 className="border border-border-mist rounded-xl overflow-hidden bg-soft-cloud transition"
               >
                 <button
+                  aria-expanded={faqOpenIndex === idx}
+                  aria-controls={`faq-answer-${idx}`}
+                  id={`faq-question-${idx}`}
                   onClick={() => setFaqOpenIndex(faqOpenIndex === idx ? null : idx)}
                   className="w-full text-left p-4 flex items-center justify-between text-midnight-navy hover:text-[#EE5935] cursor-pointer"
                 >
@@ -1559,7 +1583,7 @@ export default function App() {
                 </button>
 
                 {faqOpenIndex === idx && (
-                  <div className="p-4 bg-white border-t border-border-mist/60 text-xs leading-relaxed text-slate-text">
+                  <div id={`faq-answer-${idx}`} role="region" aria-labelledby={`faq-question-${idx}`} className="p-4 bg-white border-t border-border-mist/60 text-xs leading-relaxed text-slate-text">
                     {faq.answer}
                   </div>
                 )}
@@ -1575,7 +1599,7 @@ export default function App() {
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
           <div className="inline-flex items-center space-x-1.5 bg-[#EE5935]/10 border border-[#EE5935]/30 px-3 py-1 rounded text-xs text-[#EE5935] font-semibold font-mono uppercase tracking-wider">
             <ShieldCheck className="w-4 h-4" />
-            <span>Ready-to-Close Sovereign Protection</span>
+            <span>Prepare for Your Next Transaction</span>
           </div>
 
           <h2 className="font-display font-black text-2xl md:text-4xl tracking-tight leading-tight text-midnight-navy">
@@ -1583,37 +1607,38 @@ export default function App() {
           </h2>
 
           <p className="text-slate-text text-xs md:text-sm max-w-xl mx-auto leading-relaxed">
-            Ensure complete transaction safety. Talk directly with a specialized Ace CPA for rapid-response due diligence or Quality of Earnings.
+            Understand the financial risks before you commit. Talk directly with a specialized Ace CPA for rapid-response due diligence or Quality of Earnings.
           </p>
 
           <div className="flex flex-col sm:flex-row justify-center items-center gap-3 pt-3">
-            <a 
+            <a
               href="#hero-form-panel"
               className="px-6 py-3 rounded-lg text-xs font-bold bg-ace-orange hover:bg-dark-orange-hover text-white transition tracking-wide uppercase shadow-md inline-flex items-center gap-1.5 cursor-pointer"
             >
-              <span>Schedule Private Consultation</span>
+              <span>Request Private Consultation</span>
               <ArrowRight className="w-4 h-4" />
             </a>
           </div>
         </div>
       </section>
 
+      </main>
       {/* FOOTER */}
       <footer className="bg-[#0B1F33] text-slate-400 py-10 border-t border-white/5 text-xs text-center font-mono">
         <div className="max-w-3xl mx-auto px-4 space-y-4">
           <div className="flex justify-center">
-            <img 
-              src="https://assets.cdn.filesafe.space/nH6RXhbM4DOAIJBM547k/media/6a0b92202e98e28fa1b507c8.png" 
-              alt="ACE CPAs Logo" 
+            <img
+              src="https://assets.cdn.filesafe.space/nH6RXhbM4DOAIJBM547k/media/6a0b92202e98e28fa1b507c8.png"
+              alt="ACE CPAs Logo"
               className="h-12 w-auto object-contain brightness-0 invert"
               referrerPolicy="no-referrer"
             />
           </div>
           <p className="text-[11px] leading-relaxed">
-            ACE CPAs Advisory Services &bull; Secure Sovereign M&amp;A Room &bull; Copyright &copy; 2026. All rights reserved.
+            ACE CPAs Advisory Services &bull; Quality of Earnings &amp; Transaction Advisory &bull; Copyright &copy; 2026. All rights reserved.
           </p>
           <div className="text-[9px] text-slate-500">
-            Certified Public Accountants &bull; AES-256 Memory Guard &bull; Applet Build 7.15 (GHL Sandbox Enabled)
+            Quality of Earnings &bull; Buy-Side &amp; Sell-Side Due Diligence
           </div>
         </div>
       </footer>

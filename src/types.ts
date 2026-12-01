@@ -7,7 +7,7 @@ export interface LeadFormData {
   fullName: string;
   email: string;
   phone: string;
-  userRole: "Buyer" | "Seller" | "Investor" | "Advisor" | "Lender" | "Other";
+  userRole: "" | "Buy-side" | "Sell-side" | "PE Investor" | "M&A Advisor" | "Lender";
   transactionStage: "Exploring" | "Under LOI" | "In diligence" | "Preparing to sell" | "Post-close";
   estimatedDealSize: "<$1M" | "$1M-$5M" | "$5M-$20M" | "$20M+" | "Not sure";
   serviceNeeded: string[]; // Options: "QOE Lite", "Full QOE", "Buy-side due diligence", "Sell-side readiness", "CFO support"
